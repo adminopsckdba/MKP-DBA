@@ -1,0 +1,551 @@
+const FOLDER_ID = "1KBJf8XnIuuzOH9Dp0Dk7ZFBeXBukGkP1"; // ID folder Google Drive tempat simpan suara Sandi Fatigue
+const TIMEZONE = "Asia/Makassar";
+
+// -----------------------------------------------------------------------------
+// AUTO-SETUP TAB SPREADSHEET (OTOMATIS MEMBUAT TAB & HEADER JIKA BELUM ADA)
+// -----------------------------------------------------------------------------
+function ensureAllSheets(ss) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+
+  const schemas = [
+    {
+      name: "MASTER_KARYAWAN",
+      headers: ["SN", "NAMA", "JABATAN", "TOTAL HARI KERJA", "SUDAH RUTIN", "BELUM RUTIN"],
+      sampleRows: [
+        ["11001602", "Fikri Mustabidin", "LEAD OF MINE", 0, 0, 0],
+        ["11002310", "Baharudin", "LEAD OF MINE", 0, 0, 0],
+        ["11003491", "Irfandi Wicahyono", "LEAD OF MINE", 0, 0, 0],
+        ["11004120", "Kusnadi", "LEAD OF MINE", 0, 0, 0],
+        ["SH001", "Budi Santoso", "SECTION HEAD", 0, 0, 0],
+        ["SH002", "Hendra Wijaya", "SECTION HEAD", 0, 0, 0],
+        ["21001051", "Kuswandi", "OPERATOR", 0, 0, 0],
+        ["21001089", "Rudi Hartono", "OPERATOR", 0, 0, 0]
+      ]
+    },
+    {
+      name: "ROSTER",
+      headers: ["SN", "NAMA", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"],
+      sampleRows: [
+        ["11001602", "Fikri Mustabidin", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF"],
+        ["11002310", "Baharudin", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "DS", "OFF", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS"],
+        ["11003491", "Irfandi Wicahyono", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS", "NS", "NS", "OFF", "DS", "DS", "DS", "DS", "DS"],
+        ["SH001", "Budi Santoso", "DS", "DS", "DS", "DS", "DS", "DS", "OFF", "DS", "DS", "DS", "DS", "DS", "DS", "OFF", "DS", "DS", "DS", "DS", "DS", "DS", "OFF", "DS", "DS", "DS", "DS", "DS", "DS", "OFF", "DS", "DS", "DS"]
+      ]
+    },
+    {
+      name: "DATABASE",
+      headers: [
+        "TIMESTAMP",
+        "DATE",
+        "SHIFT",
+        "SN PENGAWAS",
+        "NAMA PENGAWAS",
+        "ID UNIT",
+        "SN OPERATOR",
+        "NAMA OPERATOR",
+        "SESUAI SANDI",
+        "STATUS",
+        "EVIDENCE"
+      ],
+      sampleRows: []
+    },
+    {
+      name: "Users",
+      headers: ["SN", "NAMA", "PIN", "ROLE", "AKTIF"],
+      sampleRows: [
+        ["11001602", "Fikri Mustabidin", "", "LEAD", "YA"],
+        ["11002310", "Baharudin", "", "LEAD", "YA"],
+        ["11003491", "Irfandi Wicahyono", "", "LEAD", "YA"],
+        ["11004120", "Kusnadi", "", "LEAD", "YA"],
+        ["SH001", "Budi Santoso", "", "SH", "YA"],
+        ["SH002", "Hendra Wijaya", "", "SH", "YA"]
+      ]
+    },
+    {
+      name: "Master",
+      headers: ["TIPE", "NAMA"],
+      sampleRows: [
+        ["AREA", "Pit DBA Utara - Front 01"],
+        ["AREA", "Pit DBA Selatan - Front 02"],
+        ["AREA", "Disposal Barat - Dumping Area"],
+        ["AREA", "Disposal Timur - Crest 03"],
+        ["AREA", "Hauling Road KM 4.5"],
+        ["JALAN", "Hauling Road KM 0-2 (Pit to CPP)"],
+        ["JALAN", "Hauling Road KM 2-5 (Tanjakan Utama)"],
+        ["JALAN", "Akses Pit Utara - Simpang Lampu"],
+        ["JALAN", "Akses Disposal Barat - Dumping Point"],
+        ["JALAN", "Jalan Tambang Sektor Timur"]
+      ]
+    },
+    {
+      name: "Inspeksi",
+      headers: [
+        "UID",
+        "KATEGORI",
+        "JENIS",
+        "TANGGAL",
+        "SHIFT",
+        "ROLE_PELAPOR",
+        "SN_PELAPOR",
+        "NAMA_PELAPOR",
+        "SN_SH",
+        "AREA_LOKASI",
+        "NAMA_JALAN",
+        "STA",
+        "NILAI",
+        "CATATAN",
+        "FOTO_ID",
+        "TTD_ID",
+        "STATUS",
+        "KOMENTAR_SH",
+        "WAKTU_APPROVE_SH",
+        "SKOR_JSON"
+      ],
+      sampleRows: []
+    },
+    {
+      name: "Detail_Skor",
+      headers: ["UID", "KATEGORI", "KOMPONEN", "SKOR"],
+      sampleRows: []
+    }
+  ];
+
+  schemas.forEach(schema => {
+    let sheet = ss.getSheetByName(schema.name);
+    if (!sheet) {
+      sheet = ss.insertSheet(schema.name);
+      sheet.getRange(1, 1, 1, schema.headers.length).setValues([schema.headers]).setFontWeight("bold");
+      sheet.setFrozenRows(1);
+      if (schema.sampleRows && schema.sampleRows.length > 0) {
+        sheet.getRange(2, 1, schema.sampleRows.length, schema.headers.length).setValues(schema.sampleRows);
+      }
+    } else if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, schema.headers.length).setValues([schema.headers]).setFontWeight("bold");
+      sheet.setFrozenRows(1);
+    }
+  });
+
+  return ss;
+}
+
+// Jalankan fungsi ini sekali secara manual di editor Apps Script untuk memberi izin Drive & inisialisasi tab
+function setupAwalSpreadsheet() {
+  DriveApp.getRootFolder();
+  const ss = ensureAllSheets();
+  Logger.log("Semua tab spreadsheet berhasil diverifikasi/dibuat: " + ss.getName());
+}
+
+// -----------------------------------------------------------------------------
+// 1. doGet: Mengirim Data Master, Roster & Inspeksi ke Aplikasi Web
+// -----------------------------------------------------------------------------
+function doGet(e) {
+  const ss = ensureAllSheets();
+
+  if (e && e.parameter && e.parameter.action === "sync_all") {
+    return jsonOut({
+      status: "success",
+      ok: true,
+      users: getActiveUsers(),
+      master: getInspeksiMaster(),
+      inspeksi: getAllInspeksiList(),
+      rosterInspeksi: buildRosterInspeksi(ss)
+    });
+  }
+
+  const now = new Date();
+  let targetMonth = Utilities.formatDate(now, TIMEZONE, "yyyy-MM");
+
+  if (e && e.parameter) {
+    if (e.parameter.month && /^\d{4}-\d{2}$/.test(String(e.parameter.month).trim())) {
+      targetMonth = String(e.parameter.month).trim();
+    } else if (e.parameter.date && /^\d{4}-\d{2}-\d{2}$/.test(String(e.parameter.date).trim())) {
+      targetMonth = String(e.parameter.date).trim().slice(0, 7);
+    }
+  }
+
+  const [yearNum, monthNum] = targetMonth.split("-").map(Number);
+  const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+
+  const masterSheet = ss.getSheetByName("MASTER_KARYAWAN");
+  const masterData = masterSheet ? masterSheet.getDataRange().getValues() : [];
+  const karyawan = [];
+
+  for (let i = 1; i < masterData.length; i++) {
+    const snVal = String(masterData[i][0] || "").trim();
+    const namaVal = String(masterData[i][1] || "").trim();
+    if (snVal && snVal.toUpperCase() !== "SN") {
+      karyawan.push({
+        sn: snVal,
+        nama: namaVal,
+        jabatan: String(masterData[i][2] || "PENGAWAS").trim()
+      });
+    }
+  }
+
+  const rosterSheet = ss.getSheetByName("ROSTER");
+  const rosterValues = rosterSheet ? rosterSheet.getDataRange().getValues() : [];
+  const headerRow = rosterValues.length > 0 ? rosterValues[0] : [];
+  const dates = [];
+
+  for (let c = 2; c < headerRow.length; c++) {
+    const dayNum = parseInt(headerRow[c], 10);
+    if (!isNaN(dayNum) && dayNum >= 1 && dayNum <= daysInMonth) {
+      const formattedDate = `${targetMonth}-${String(dayNum).padStart(2, "0")}`;
+      dates.push({ colIndex: c, dateStr: formattedDate });
+    }
+  }
+
+  const rosterList = [];
+  for (let r = 1; r < rosterValues.length; r++) {
+    const row = rosterValues[r];
+    const sn = String(row[0] || "").trim();
+    const nama = String(row[1] || "").trim();
+    if (!sn) continue;
+
+    dates.forEach(d => {
+      const shiftVal = String(row[d.colIndex] || "").trim().toUpperCase();
+      if (shiftVal === "DS" || shiftVal === "NS") {
+        rosterList.push({
+          date: d.dateStr,
+          shift: shiftVal,
+          snPengawas: sn,
+          namaPengawas: nama
+        });
+      }
+    });
+  }
+
+  const dbSheet = ss.getSheetByName("DATABASE");
+  const dbData = dbSheet ? dbSheet.getDataRange().getValues() : [];
+  const dbMap = {};
+
+  for (let i = 1; i < dbData.length; i++) {
+    const row = dbData[i];
+    const dStr = formatDateStr(row[1]);
+    if (!dStr || !dStr.startsWith(targetMonth)) continue;
+
+    const shStr = String(row[2] || "").trim().toUpperCase();
+    const snP = String(row[3] || "").trim();
+    if (!shStr || !snP) continue;
+
+    dbMap[`${dStr}_${shStr}_${snP}`] = row;
+  }
+
+  const finalRoster = rosterList.map(item => {
+    const match = dbMap[`${item.date}_${item.shift}_${item.snPengawas}`];
+    return {
+      date: item.date,
+      shift: item.shift,
+      snPengawas: item.snPengawas,
+      namaPengawas: item.namaPengawas,
+      idUnit: match ? String(match[5] || "") : "",
+      snOperator: match ? String(match[6] || "") : "",
+      namaOperator: match ? String(match[7] || "") : "",
+      sesuai: match ? String(match[8] || "") : "",
+      status: match ? "SUDAH" : "BELUM",
+      evidence: match ? String(match[10] || "") : ""
+    };
+  });
+
+  return jsonOut({
+    status: "success",
+    month: targetMonth,
+    karyawan: karyawan,
+    roster: finalRoster,
+    inspeksi: getAllInspeksiList(),
+    rosterInspeksi: buildRosterInspeksi(ss)
+  });
+}
+
+// -----------------------------------------------------------------------------
+// 2. doPost: Menerima Kiriman Sandi Fatigue ATAU Aksi Fitur Inspeksi
+// -----------------------------------------------------------------------------
+function doPost(e) {
+  try {
+    const ss = ensureAllSheets();
+    const data = JSON.parse(e.postData.contents);
+
+    if (data.action) {
+      return inspeksiPost(data, ss);
+    }
+
+    const users = getActiveUsers();
+    const sender = users.find(u => u.sn === String(data.snPengawas || "").trim().toUpperCase());
+    if (sender && sender.role === "OPERATOR") {
+      throw Error("Peran OPERATOR tidak diperbolehkan mengisi Sandi Fatigue");
+    }
+
+    const dbSheet = ss.getSheetByName("DATABASE");
+    let fileUrl = "WAITING EVIDENCE (Kepengawasan Non Network)";
+
+    if (data.audioBase64) {
+      const folder = DriveApp.getFolderById(FOLDER_ID);
+      const decoded = Utilities.base64Decode(data.audioBase64);
+      const cleanSnP = (data.snPengawas || "P").replace(/[^a-zA-Z0-9]/g, "");
+      const cleanSnOp = (data.snOperator || "O").replace(/[^a-zA-Z0-9]/g, "");
+      const generateFileName = `FATIGUE_${data.date}_${data.shift}_${cleanSnP}_${cleanSnOp}.webm`;
+
+      const blob = Utilities.newBlob(decoded, data.mimeType || "audio/webm", generateFileName);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      fileUrl = file.getUrl();
+    }
+
+    dbSheet.appendRow([
+      new Date(),
+      data.date,
+      data.shift,
+      data.snPengawas,
+      data.namaPengawas,
+      data.idUnit,
+      data.snOperator,
+      data.namaOperator,
+      data.sesuai,
+      "SUDAH",
+      fileUrl
+    ]);
+
+    return jsonOut({
+      status: "success",
+      message: "Berhasil disimpan",
+      fileUrl: fileUrl
+    });
+
+  } catch (err) {
+    return jsonOut({
+      status: "error",
+      message: err.toString()
+    });
+  }
+}
+
+function formatDateStr(dateObj) {
+  if (!dateObj) return "";
+  if (typeof dateObj === "string") return dateObj.trim().split("T")[0];
+  try {
+    return Utilities.formatDate(new Date(dateObj), TIMEZONE, "yyyy-MM-dd");
+  } catch (e) {
+    return "";
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 3. MODUL INSPEKSI (LEAD OF MINE & SECTION HEAD, LOGIN SN TANPA PASSWORD)
+// -----------------------------------------------------------------------------
+const getSheetRows = (name, ss) => {
+  const s = (ss || ensureAllSheets()).getSheetByName(name);
+  return s ? s.getDataRange().getDisplayValues().slice(1) : [];
+};
+const jsonOut = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+const safeCell = v => /^[=+\-@]/.test(String(v)) ? "'" + v : v;
+
+function getActiveUsers() {
+  return getSheetRows("Users")
+    .filter(r => String(r[0] || "").trim() && String(r[4] || "").trim().toUpperCase() === "YA")
+    .map(r => ({
+      sn: String(r[0]).trim().toUpperCase(),
+      nama: String(r[1]).trim(),
+      role: String(r[3]).trim().toUpperCase()
+    }));
+}
+
+function getInspeksiMaster() {
+  const mRows = getSheetRows("Master");
+  const users = getActiveUsers();
+  return {
+    area: mRows.filter(r => String(r[0]).trim().toUpperCase() === "AREA").map(r => String(r[1]).trim()),
+    jalan: mRows.filter(r => String(r[0]).trim().toUpperCase() === "JALAN").map(r => String(r[1]).trim()),
+    sh: users.filter(u => u.role === "SH").map(u => ({ id: u.sn, nama: u.nama }))
+  };
+}
+
+function getAllInspeksiList() {
+  return getSheetRows("Inspeksi").slice(-150).reverse().map(r => ({
+    uid: r[0],
+    templateKey: r[1],
+    jenis: r[2],
+    tanggal: r[3],
+    shift: r[4],
+    rolePelapor: r[5],
+    sn: r[6],
+    namaPelapor: r[7],
+    snSh: r[8],
+    area: r[9],
+    namaJalan: r[10],
+    sta: r[11],
+    nilai: r[12],
+    catatan: r[13],
+    fotoId: r[14],
+    ttdId: r[15],
+    status: r[16] || "Pending SH",
+    komentarSh: r[17] || "",
+    waktuResponSh: r[18] || "",
+    skor: JSON.parse(r[19] || "[]")
+  }));
+}
+
+function inspeksiPost(q, ss) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    ss = ensureAllSheets(ss);
+    const d = q.data || {};
+    const snInput = String(q.id || "").trim().toUpperCase();
+    const users = getActiveUsers();
+    const foundUser = users.find(u => u.sn === snInput);
+
+    const user = foundUser || {
+      sn: snInput,
+      nama: snInput.startsWith("SH") ? `Section Head ${snInput}` : `Lead ${snInput}`,
+      role: snInput.startsWith("SH") ? "SH" : "LEAD"
+    };
+
+    if (user.role === "OPERATOR") {
+      throw Error("Peran OPERATOR tidak diperbolehkan mengakses Inspeksi");
+    }
+
+    if (q.action === "login") {
+      return jsonOut({
+        ok: true,
+        user: { id: user.sn, nama: user.nama, role: user.role },
+        master: getInspeksiMaster()
+      });
+    }
+
+    const shSheet = ss.getSheetByName("Inspeksi");
+    const allRows = getSheetRows("Inspeksi", ss);
+    const findIdx = () => allRows.findIndex(r => r[0] === d.uid);
+
+    if (q.action === "submit") {
+      if (!["LEAD", "SH"].includes(user.role)) throw Error("Hanya LEAD atau SH yang dapat membuat inspeksi");
+      if (findIdx() < 0) {
+        const folder = getFolderInspeksi();
+        const saveBase64Img = (dataUrl, filename) => {
+          if (!dataUrl || dataUrl.indexOf(",") < 0) return "";
+          const mime = dataUrl.slice(5, dataUrl.indexOf(";"));
+          const bytes = Utilities.base64Decode(dataUrl.split(",")[1]);
+          const file = folder.createFile(Utilities.newBlob(bytes, mime, filename));
+          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          return file.getId();
+        };
+
+        const detSheet = ss.getSheetByName("Detail_Skor");
+        (d.skor || []).forEach(s => {
+          detSheet.appendRow([d.uid, d.templateKey || d.kategori, s[0], s[1]].map(safeCell));
+        });
+
+        shSheet.appendRow([
+          d.uid,
+          d.templateKey || d.kategori || "",
+          d.jenis || "",
+          d.tanggal || "",
+          d.shift || "DS",
+          user.role,
+          user.sn,
+          d.namaPelapor || user.nama,
+          d.snSh || d.sh || "",
+          d.area || "",
+          d.namaJalan || "",
+          d.sta !== null && d.sta !== undefined ? d.sta : "",
+          d.nilai || "0.00",
+          d.catatan || "",
+          saveBase64Img(d.fotoUrl || d.foto, d.uid + ".jpg"),
+          saveBase64Img(d.ttdUrl || d.ttd, d.uid + ".png"),
+          "Pending SH",
+          "",
+          "",
+          JSON.stringify(d.skor || [])
+        ].map(safeCell));
+      }
+      return jsonOut({ ok: true });
+    }
+
+    if (q.action === "approve") {
+      const idx = findIdx();
+      if (user.role !== "SH" || idx < 0) throw Error("Hanya Section Head yang dapat melakukan approval");
+      if (!["Approved", "Rejected"].includes(d.status)) throw Error("Status approval tidak valid");
+
+      shSheet.getRange(idx + 2, 17, 1, 3).setValues([[
+        d.status,
+        safeCell(d.komentar || ""),
+        Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd HH:mm")
+      ]]);
+      return jsonOut({ ok: true });
+    }
+
+    if (q.action === "foto") {
+      const r = allRows[findIdx()];
+      if (!r) throw Error("Data inspeksi tidak ditemukan");
+      const images = [r[14], r[15]].filter(Boolean).map(fileId => {
+        const blob = DriveApp.getFileById(fileId).getBlob();
+        return "data:" + blob.getContentType() + ";base64," + Utilities.base64Encode(blob.getBytes());
+      });
+      return jsonOut({ ok: true, images: images });
+    }
+
+    return jsonOut({
+      ok: true,
+      list: getAllInspeksiList(),
+      master: getInspeksiMaster(),
+      roster: buildRosterInspeksi(ss)
+    });
+
+  } catch (err) {
+    return jsonOut({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function buildRosterInspeksi(ss) {
+  ss = ss || ensureAllSheets();
+  const fmt = (d, f) => Utilities.formatDate(d, TIMEZONE, f || "yyyy-MM-dd");
+  const parseDate = v => v instanceof Date ? v : new Date(String(v).replace(" ", "T"));
+
+  const users = getActiveUsers();
+  const roleMap = {};
+  users.forEach(u => { roleMap[u.sn] = u.role; });
+
+  const doneSet = new Set(
+    getSheetRows("Inspeksi", ss)
+      .filter(r => r[16] !== "Rejected")
+      .map(r => {
+        const adjDate = fmt(new Date(parseDate(r[3]).getTime() - 216e5));
+        return `${adjDate}|${r[4]}|${String(r[6]).trim().toUpperCase()}`;
+      })
+  );
+
+  const v = getSheetRows("ROSTER", ss);
+  const headerRow = ss.getSheetByName("ROSTER").getDataRange().getDisplayValues()[0] || [];
+  const res = [];
+
+  [0, 1].forEach(n => {
+    const d = new Date(Date.now() - 216e5 - n * 864e5);
+    if (fmt(d, "yyyy-MM") !== fmt(new Date(), "yyyy-MM")) return;
+    const col = headerRow.findIndex((h, i) => i > 1 && Number(h) === Number(fmt(d, "d")));
+    if (col < 0) return;
+
+    v.forEach(r => {
+      const sn = String(r[0]).trim().toUpperCase();
+      const shift = String(r[col]).trim().toUpperCase();
+      const role = roleMap[sn] || (sn.startsWith("SH") ? "SH" : "LEAD");
+      if (sn && role !== "OPERATOR" && (shift === "DS" || shift === "NS")) {
+        res.push({
+          tgl: fmt(d),
+          shift: shift,
+          sn: sn,
+          nama: String(r[1]).trim(),
+          role: role,
+          done: doneSet.has(`${fmt(d)}|${shift}|${sn}`)
+        });
+      }
+    });
+  });
+
+  return res;
+}
+
+function getFolderInspeksi() {
+  const iter = DriveApp.getFoldersByName("Foto Inspeksi CKDBA");
+  return iter.hasNext() ? iter.next() : DriveApp.createFolder("Foto Inspeksi CKDBA");
+}
